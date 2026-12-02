@@ -25,13 +25,13 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { to: '/dashboard',     label: 'Início',         icon: LayoutDashboard, accentColor: '#60a5fa' },
+  { to: '/dashboard',     label: 'Início',         icon: LayoutDashboard, accentColor: '#60a5fa', roles: ['TITULAR'] },
   { to: '/agenda',        label: 'Agenda',          icon: CalendarDays,    accentColor: '#a5b4fc' },
-  { to: '/focus',         label: 'Foco',            icon: Timer,           accentColor: '#c084fc' },
+  { to: '/focus',         label: 'Foco',            icon: Timer,           accentColor: '#c084fc', roles: ['TITULAR'] },
   { to: '/emotional',     label: 'Emocional',       icon: Heart,           accentColor: '#22d3ee' },
   { to: '/vault',         label: 'Cofre',           icon: Lock,            accentColor: '#fbbf24', roles: ['TITULAR'] },
-  { to: '/links',         label: 'Vínculos',        icon: Users,           accentColor: '#d8b4fe' },
-  { to: '/notifications', label: 'Notificações',    icon: Bell,            accentColor: '#60a5fa' },
+  { to: '/links',         label: 'Vínculos',        icon: Users,           accentColor: '#d8b4fe', roles: ['TITULAR'] },
+  { to: '/notifications', label: 'Notificações',    icon: Bell,            accentColor: '#60a5fa', roles: ['TITULAR'] },
 ]
 
 interface SidebarProps {
@@ -75,6 +75,18 @@ export function Sidebar({ onClose }: SidebarProps = {}) {
           </span>
         )}
       </div>
+
+      {/* ── Modo acompanhamento (Apoio) */}
+      {user?.role === 'APOIO' && !collapsed && (
+        <div className="mx-3 mt-3 px-3 py-2 rounded-xl bg-link/10 border border-link/20">
+          <p className="text-[11px] font-medium text-link flex items-center gap-1.5">
+            <Users size={12} aria-hidden /> Modo acompanhamento
+          </p>
+          <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">
+            Você acompanha a agenda e os registros emocionais do Titular.
+          </p>
+        </div>
+      )}
 
       {/* ── Nav items */}
       <nav className="flex-1 px-2 py-3 overflow-y-auto no-scrollbar" aria-label="Menu principal">
@@ -145,10 +157,10 @@ export function Sidebar({ onClose }: SidebarProps = {}) {
             'flex items-center gap-3 px-3 py-2 mt-1 rounded-xl',
             collapsed && 'justify-center',
           )}>
-            <Avatar name={user.name} size="sm" />
+            <Avatar name={user.email} size="sm" />
             {!collapsed && (
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-200 truncate">{user.name}</p>
+                <p className="text-sm font-medium text-slate-200 truncate">{user.email?.split('@')[0]}</p>
                 <p className="text-xs text-slate-500">
                   {user.role === 'TITULAR' ? 'Titular' : 'Apoio'}
                 </p>

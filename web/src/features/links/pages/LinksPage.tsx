@@ -8,17 +8,19 @@ import { cn } from '@/shared/lib/cn'
 
 const permissionConfig: Record<string, { label: string; variant: 'agenda' | 'focus' | 'emotional'; icon: React.ElementType }> = {
   AGENDA:            { label: 'Agenda',   variant: 'agenda',    icon: CalendarDays },
+  TASKS:             { label: 'Tarefas',  variant: 'agenda',    icon: CalendarDays },
   FOCUS:             { label: 'Foco',     variant: 'focus',     icon: Timer },
   EMOTIONAL_CHECKIN: { label: 'Emocional',variant: 'emotional', icon: Heart },
 }
 
-const statusConfig = {
-  ACTIVE:  { label: 'Ativo',     variant: 'emotional' as const, icon: CheckCircle2 },
-  PENDING: { label: 'Pendente',  variant: 'vault'     as const, icon: Clock },
-  REVOKED: { label: 'Revogado',  variant: 'danger'    as const, icon: XCircle },
+const statusConfig: Record<string, { label: string; variant: 'emotional' | 'vault' | 'danger'; icon: React.ElementType }> = {
+  ACTIVE:  { label: 'Ativo',     variant: 'emotional', icon: CheckCircle2 },
+  PENDING: { label: 'Pendente',  variant: 'vault',     icon: Clock },
+  REVOKED: { label: 'Revogado',  variant: 'danger',    icon: XCircle },
+  EXPIRED: { label: 'Expirado',  variant: 'danger',    icon: XCircle },
 }
 
-const ALL_PERMISSIONS = ['AGENDA', 'FOCUS', 'EMOTIONAL_CHECKIN']
+const ALL_PERMISSIONS = ['AGENDA', 'TASKS', 'FOCUS', 'EMOTIONAL_CHECKIN']
 
 function LinkDetailModal({
   link,
@@ -37,7 +39,7 @@ function LinkDetailModal({
     setPerms((prev) => prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p])
 
   return (
-    <Modal open onClose={onClose} title={link.apoioName} description={link.apoioEmail}>
+    <Modal open onClose={onClose} title={`Apoio ${(link.apoioId ?? link.id).slice(0, 8)}`} description={`Vínculo ${link.id.slice(0, 8)}`}>
       <div className="space-y-5">
         {/* Status */}
         <div className="flex items-center gap-2">
@@ -83,12 +85,10 @@ function LinkDetailModal({
           </div>
         )}
 
-        {link.lastAccessAt && (
-          <p className="text-xs text-slate-500 flex items-center gap-1">
-            <Clock size={11} aria-hidden />
-            Último acesso: {new Date(link.lastAccessAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
-          </p>
-        )}
+        <p className="text-xs text-slate-500 flex items-center gap-1">
+          <Clock size={11} aria-hidden />
+          Criado em: {new Date(link.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+        </p>
 
         <div className="flex items-center justify-between pt-2 border-t border-glass-border">
           {link.status !== 'REVOKED' && (
@@ -120,7 +120,7 @@ function LinkDetailModal({
 
 export function LinksPage() {
   const [showInviteModal, setShowInviteModal]   = useState(false)
-  const [inviteResult, setInviteResult]         = useState<{ token: string; expiresAt: string } | null>(null)
+  const [inviteResult, setInviteResult]         = useState<{ token: string; url: string; expiresAt: string } | null>(null)
   const [selectedLink, setSelectedLink]         = useState<LinkItem | null>(null)
   const [confirmRevokeId, setConfirmRevokeId]   = useState<string | null>(null)
   const qc = useQueryClient()
@@ -135,7 +135,9 @@ export function LinksPage() {
     mutationFn: () => linksService.createInvite(),
     onSuccess: (result) => {
       setShowInviteModal(false)
-      setInviteResult({ token: result.inviteToken, expiresAt: result.expiresAt })
+      // Link web que o Apoio abre para criar conta/entrar e aceitar o vínculo.
+      const url = `${window.location.origin}/invite/accept?token=${encodeURIComponent(result.inviteToken)}`
+      setInviteResult({ token: result.inviteToken, url, expiresAt: result.expiresAt })
       qc.invalidateQueries({ queryKey: ['links'] })
     },
     onError: () => addToast({ variant: 'error', message: 'Erro ao gerar convite' }),
@@ -224,15 +226,15 @@ export function LinksPage() {
                     <li key={link.id}>
                       <Card className="p-4">
                         <div className="flex items-start gap-4">
-                          <Avatar name={link.apoioName} />
+                          <Avatar name={(link.apoioId ?? link.id ?? '?').slice(0, 2).toUpperCase()} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-medium text-slate-200">{link.apoioName}</span>
+                              <span className="text-sm font-medium text-slate-200">Apoio {(link.apoioId ?? link.id ?? '—').slice(0, 8)}</span>
                               <Badge variant={status.variant}>
                                 <StatusIcon size={11} aria-hidden />{status.label}
                               </Badge>
                             </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{link.apoioEmail}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">ID: {link.apoioId}</p>
 
                             {link.permissions.length > 0 && (
                               <div className="flex gap-1.5 mt-2 flex-wrap" aria-label="Permissões concedidas">
@@ -253,19 +255,17 @@ export function LinksPage() {
                               <p className="text-[10px] text-slate-600 mt-1.5">Aguardando aceitação do convite</p>
                             )}
 
-                            {link.lastAccessAt && (
-                              <p className="text-[10px] text-slate-600 mt-1.5 flex items-center gap-1">
-                                <Clock size={9} aria-hidden />
-                                Último acesso: {new Date(link.lastAccessAt).toLocaleDateString('pt-BR')}
-                              </p>
-                            )}
+                            <p className="text-[10px] text-slate-600 mt-1.5 flex items-center gap-1">
+                              <Clock size={9} aria-hidden />
+                              Criado em: {new Date(link.createdAt).toLocaleDateString('pt-BR')}
+                            </p>
                           </div>
 
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => setSelectedLink(link)}
-                            aria-label={`Gerenciar vínculo com ${link.apoioName}`}
+                            aria-label={`Gerenciar vínculo ${link.id}`}
                             className="text-slate-500 w-8 h-8 p-0 flex-shrink-0"
                           >
                             <Eye size={14} />
@@ -290,11 +290,11 @@ export function LinksPage() {
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-400">
-            Um token será gerado. Envie-o para a pessoa de Apoio por mensagem ou e-mail.
-            Ela usará o token para aceitar o vínculo na conta dela.
+            Um link de convite será gerado. Envie-o para a pessoa de Apoio por mensagem ou e-mail.
+            Ao abrir o link, ela cria uma conta (ou entra) e o vínculo é aceito automaticamente.
           </p>
           <p className="text-xs text-slate-500">
-            O Apoio precisará criar uma conta Neuro-Gen para aceitar. Você configura as permissões após o aceite.
+            Você configura as permissões depois que o convite for aceito. O link expira em 72h e é de uso único.
           </p>
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => setShowInviteModal(false)}>Cancelar</Button>
@@ -310,28 +310,53 @@ export function LinksPage() {
         </div>
       </Modal>
 
-      {/* Token display modal */}
+      {/* Invite link display modal */}
       <Modal
         open={!!inviteResult}
         onClose={() => setInviteResult(null)}
-        title="Token de convite gerado"
-        description="Envie este token para a pessoa de Apoio"
+        title="Link de convite gerado"
+        description="Envie este link para a pessoa de Apoio"
       >
         <div className="space-y-4">
-          <div className="bg-glass border border-link/30 rounded-xl p-4 font-mono text-sm text-link break-all text-center">
-            {inviteResult?.token}
+          <div>
+            <p className="label-muted mb-1.5">Link de convite</p>
+            <div className="bg-glass border border-link/30 rounded-xl p-3 font-mono text-xs text-link break-all">
+              {inviteResult?.url}
+            </div>
           </div>
+
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              fullWidth
+              className="bg-link hover:bg-link-dark"
+              onClick={() => { navigator.clipboard.writeText(inviteResult?.url ?? ''); addToast({ variant: 'success', message: 'Link copiado!' }) }}
+            >
+              Copiar link
+            </Button>
+            {typeof navigator !== 'undefined' && 'share' in navigator && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => navigator.share?.({ title: 'Convite Neuro-Gen', text: 'Você foi convidado como Apoio no Neuro-Gen.', url: inviteResult?.url }).catch(() => {})}
+              >
+                Compartilhar
+              </Button>
+            )}
+          </div>
+
+          <details className="text-xs text-slate-500">
+            <summary className="cursor-pointer hover:text-slate-300">Enviar só o token (manual)</summary>
+            <div className="mt-2 bg-glass border border-glass-border rounded-xl p-3 font-mono text-link break-all">
+              {inviteResult?.token}
+            </div>
+            <p className="mt-1.5">Alternativa ao link: a pessoa pode acessar <strong>/invite/accept?token=…</strong> com este token.</p>
+          </details>
+
           <p className="text-xs text-slate-500">
             Válido até: {inviteResult?.expiresAt ? new Date(inviteResult.expiresAt).toLocaleString('pt-BR') : '—'}
           </p>
-          <Button
-            variant="primary"
-            fullWidth
-            className="bg-link hover:bg-link-dark"
-            onClick={() => { navigator.clipboard.writeText(inviteResult?.token ?? ''); addToast({ variant: 'success', message: 'Token copiado!' }); setInviteResult(null) }}
-          >
-            Copiar e fechar
-          </Button>
+          <Button variant="ghost" fullWidth onClick={() => setInviteResult(null)}>Fechar</Button>
         </div>
       </Modal>
 

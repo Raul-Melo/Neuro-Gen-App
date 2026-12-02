@@ -5,20 +5,28 @@ import api from '@/shared/lib/api'
 export interface FocusSessionResult {
   id: string
   userId: string
-  taskId?: string
+  taskId?: string | null
   plannedMinutes: number
   breakMinutes: number
   status: 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED'
   startedAt: string
-  endedAt?: string
-  pausedAt?: string
+  endedAt?: string | null
   effectiveSeconds: number
+  pauses: { pausedAt: string; resumedAt?: string | null }[]
 }
 
 export interface StartSessionPayload {
   taskId?: string
   durationMinutes: number
   breakMinutes?: number
+}
+
+export interface FocusMetricsResult {
+  from: string
+  to: string
+  completedSessions: number
+  effectiveFocusMinutes: number
+  averageSessionMinutes: number
 }
 
 // ── Service ──────────────────────────────────────────────────────────────────
@@ -63,9 +71,25 @@ export const focusService = {
     return res.data
   },
 
+  async deleteSession(id: string): Promise<void> {
+    await api.delete(`/focus/sessions/${id}`)
+  },
+
   /** Histórico de sessões no período (ISO 8601) */
   async getSessionHistory(params: { from: string; to: string }): Promise<FocusSessionResult[]> {
     const res = await api.get('/focus/sessions', { params })
     return Array.isArray(res.data) ? res.data : (res.data.content ?? [])
+  },
+
+  /** Busca uma sessão específica por ID. */
+  async getSession(id: string): Promise<FocusSessionResult> {
+    const res = await api.get(`/focus/sessions/${id}`)
+    return res.data
+  },
+
+  /** Tempo de foco efetivo no período — soma apenas sessões COMPLETED (RF-04.7). */
+  async getMetrics(params: { from: string; to: string }): Promise<FocusMetricsResult> {
+    const res = await api.get('/focus/metrics', { params })
+    return res.data
   },
 }

@@ -44,7 +44,7 @@ export function Card({
   )
 }
 
-interface CardHeaderProps extends HTMLAttributes<HTMLDivElement> {}
+type CardHeaderProps = HTMLAttributes<HTMLDivElement>
 export function CardHeader({ children, className, ...props }: CardHeaderProps) {
   return (
     <div className={cn('flex items-center justify-between mb-4', className)} {...props}>
@@ -53,7 +53,7 @@ export function CardHeader({ children, className, ...props }: CardHeaderProps) {
   )
 }
 
-interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {}
+type CardTitleProps = HTMLAttributes<HTMLHeadingElement>
 export function CardTitle({ children, className, ...props }: CardTitleProps) {
   return (
     <h3 className={cn('section-header', className)} {...props}>

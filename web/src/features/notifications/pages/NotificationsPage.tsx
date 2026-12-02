@@ -1,18 +1,31 @@
-import { Bell, BellOff, Link2, Heart, Info, CheckCheck } from 'lucide-react'
+import { Bell, BellOff, CheckCheck, Smartphone, Mail, MessageSquare, Check } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, Spinner } from '@/shared/components/ui'
-import { notificationsService, type Notification } from '../services/notifications.service'
+import {
+  notificationsService,
+  type Notification,
+  type ChannelType,
+} from '../services/notifications.service'
 import { useUIStore } from '@/shared/stores/ui.store'
 import { cn } from '@/shared/lib/cn'
 
-const typeConfig: Record<Notification['type'], { icon: React.ElementType; color: string }> = {
-  REMINDER:    { icon: Bell,         color: '#6366f1' },
-  LINK_ACCESS: { icon: Link2,        color: '#a855f7' },
-  CHECKIN:     { icon: Heart,        color: '#0891b2' },
-  SYSTEM:      { icon: Info,         color: '#94a3b8' },
+const channelConfig: Record<ChannelType, { icon: React.ElementType; color: string; label: string }> = {
+  IN_APP: { icon: Bell,          color: '#6366f1', label: 'No app' },
+  PUSH:   { icon: Smartphone,    color: '#a855f7', label: 'Push' },
+  EMAIL:  { icon: Mail,          color: '#0891b2', label: 'E-mail' },
+  SMS:    { icon: MessageSquare, color: '#f59e0b', label: 'SMS' },
 }
 
-function timeAgo(dateStr: string): string {
+const statusLabel: Record<Notification['status'], string> = {
+  SENT:       'Enviada',
+  DELIVERED:  'Entregue',
+  CONFIRMED:  'Confirmada',
+  SUPPRESSED: 'Silenciada',
+  FAILED:     'Falhou',
+}
+
+function timeAgo(dateStr: string | null): string {
+  if (!dateStr) return ''
   const diff = Date.now() - new Date(dateStr).getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1)  return 'agora'
@@ -32,26 +45,29 @@ export function NotificationsPage() {
     refetchInterval: 30_000,
   })
 
-  const markReadMutation = useMutation({
-    mutationFn: (id: string) => notificationsService.markRead(id),
+  const confirmMutation = useMutation({
+    mutationFn: (id: string) => notificationsService.confirm(id),
     onSuccess:  () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   })
 
-  const markAllMutation = useMutation({
-    mutationFn: () => notificationsService.markAllRead(),
-    onSuccess:  () => {
+  const confirmAllMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map((id) => notificationsService.confirm(id)))
+    },
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notifications'] })
-      addToast({ variant: 'success', message: 'Todas as notificações lidas' })
+      addToast({ variant: 'success', message: 'Notificações confirmadas' })
     },
   })
 
-  const notifications = data?.content ?? []
-  const unread = data?.unreadCount ?? 0
+  const notifications = data ?? []
+  const pending = notifications.filter((n) => n.status !== 'CONFIRMED' && n.status !== 'SUPPRESSED')
+  const unread = pending.length
 
   return (
     <div className="page-container space-y-5 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="section-header text-xl flex items-center gap-2">
             <Bell size={18} className="text-brand-light" aria-hidden />
             Notificações
@@ -61,19 +77,19 @@ export function NotificationsPage() {
               </span>
             )}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Lembretes, acessos e alertas do sistema</p>
+          <p className="text-sm text-slate-500 mt-1">Lembretes e alertas dos últimos 30 dias</p>
         </div>
 
         {unread > 0 && (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => markAllMutation.mutate()}
-            loading={markAllMutation.isPending}
-            aria-label="Marcar todas como lidas"
-            className="text-slate-500"
+            onClick={() => confirmAllMutation.mutate(pending.map((n) => n.id))}
+            loading={confirmAllMutation.isPending}
+            aria-label="Confirmar todas as notificações"
+            className="text-slate-500 flex-shrink-0"
           >
-            <CheckCheck size={15} /> Marcar todas
+            <CheckCheck size={15} /> Confirmar todas
           </Button>
         )}
       </div>
@@ -88,19 +104,22 @@ export function NotificationsPage() {
       ) : (
         <ul className="space-y-2" role="list">
           {notifications.map((n) => {
-            const cfg  = typeConfig[n.type] ?? typeConfig.SYSTEM
+            const cfg  = channelConfig[n.channelType] ?? channelConfig.IN_APP
             const Icon = cfg.icon
+            const confirmed = n.status === 'CONFIRMED'
             return (
               <li key={n.id}>
                 <button
                   className={cn(
                     'w-full text-left flex items-start gap-4 p-4 rounded-xl border transition-all duration-150',
-                    n.read
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                    confirmed
                       ? 'border-glass-border bg-glass opacity-70'
                       : 'border-glass-border bg-glass-hover hover:brightness-105',
                   )}
-                  onClick={() => !n.read && markReadMutation.mutate(n.id)}
-                  aria-label={n.read ? n.title : `${n.title} — marcar como lida`}
+                  onClick={() => !confirmed && confirmMutation.mutate(n.id)}
+                  disabled={confirmed}
+                  aria-label={confirmed ? n.title : `${n.title} — confirmar leitura`}
                 >
                   <div
                     className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
@@ -111,15 +130,19 @@ export function NotificationsPage() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <p className={cn('text-sm font-medium truncate', n.read ? 'text-slate-500' : 'text-slate-200')}>
+                      <p className={cn('text-sm font-medium truncate', confirmed ? 'text-slate-500' : 'text-slate-200')}>
                         {n.title}
                       </p>
-                      {!n.read && (
-                        <span className="w-2 h-2 rounded-full bg-brand flex-shrink-0 mt-1" aria-label="Não lida" />
+                      {confirmed ? (
+                        <Check size={14} className="text-emerald-400 flex-shrink-0 mt-0.5" aria-label="Confirmada" />
+                      ) : (
+                        <span className="w-2 h-2 rounded-full bg-brand flex-shrink-0 mt-1.5" aria-label="Não confirmada" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{n.body}</p>
-                    <p className="text-[10px] text-slate-600 mt-1">{timeAgo(n.createdAt)}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {cfg.label} · {statusLabel[n.status]}
+                    </p>
+                    <p className="text-[10px] text-slate-600 mt-1">{timeAgo(n.sentAt)}</p>
                   </div>
                 </button>
               </li>

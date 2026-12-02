@@ -28,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: LayoutDashboard,
     color: '#60a5fa',
     glow: 'rgba(96,165,250,0.45)',
+    roles: ['TITULAR'],
   },
   {
     to: '/agenda',
@@ -42,6 +43,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Timer,
     color: '#c084fc',
     glow: 'rgba(192,132,252,0.45)',
+    roles: ['TITULAR'],
   },
   {
     to: '/emotional',
@@ -64,6 +66,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Users,
     color: '#d8b4fe',
     glow: 'rgba(216,180,254,0.45)',
+    roles: ['TITULAR'],
   },
   {
     to: '/notifications',
@@ -71,6 +74,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Bell,
     color: '#60a5fa',
     glow: 'rgba(96,165,250,0.45)',
+    roles: ['TITULAR'],
   },
   {
     to: '/settings',
