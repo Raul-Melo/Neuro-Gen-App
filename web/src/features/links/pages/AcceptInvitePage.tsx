@@ -10,7 +10,7 @@ import { useUIStore } from '@/shared/stores/ui.store'
 
 const PENDING_INVITE_KEY = 'ng_pending_invite'
 
-type Phase = 'checking' | 'accepting' | 'accepted' | 'need-account' | 'wrong-role' | 'error'
+type Phase = 'checking' | 'confirm' | 'accepting' | 'accepted' | 'need-account' | 'wrong-role' | 'error'
 
 export function AcceptInvitePage() {
   const [params] = useSearchParams()
@@ -55,7 +55,7 @@ export function AcceptInvitePage() {
     if (!token) { setPhase('error'); setErrorMsg('Link de convite sem token.'); return }
     if (!isAuthenticated) { setPhase('need-account'); return }
     if (user?.role !== 'APOIO') { setPhase('wrong-role'); return }
-    accept()
+    setPhase('confirm')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user?.role, token])
 
@@ -66,7 +66,20 @@ export function AcceptInvitePage() {
           <Users size={26} className="text-link" aria-hidden />
         </div>
 
-        {phase === 'checking' || phase === 'accepting' ? (
+        {phase === 'confirm' ? (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-400">
+              Você recebeu um convite para acompanhar um Titular no Neuro-Gen.
+              Confirme para aceitar o vínculo.
+            </p>
+            <Button variant="primary" size="lg" fullWidth onClick={accept} className="bg-link hover:bg-link-dark">
+              <UserPlus size={16} /> Aceitar convite
+            </Button>
+            <Button variant="ghost" size="lg" fullWidth onClick={() => navigate('/dashboard')}>
+              Recusar
+            </Button>
+          </div>
+        ) : phase === 'checking' || phase === 'accepting' ? (
           <div className="flex flex-col items-center gap-3 py-4">
             <Spinner />
             <p className="text-sm text-slate-500">
