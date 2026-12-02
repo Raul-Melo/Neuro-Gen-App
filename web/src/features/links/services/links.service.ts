@@ -16,6 +16,8 @@ export interface LinkResponse {
 export interface InviteResult {
   linkId: string
   inviteToken: string
+  /** Deep link (neurogen://) devolvido pelo backend — não abrível em navegador. */
+  inviteUrl?: string
   expiresAt: string
 }
 

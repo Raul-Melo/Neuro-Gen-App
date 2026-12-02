@@ -991,12 +991,15 @@ export function AgendaPage() {
     onSuccess:  () => qc.invalidateQueries({ queryKey: ['events'] }),
   })
 
-  const rawTasks  = taskData  ?? []
-  const rawEvents = Array.isArray(eventData) ? eventData : []
-
   const q = search.toLowerCase().trim()
-  const tasks  = useMemo(() => q ? rawTasks.filter((t)  => t.title.toLowerCase().includes(q)) : rawTasks,  [rawTasks,  q])
-  const events = useMemo(() => q ? rawEvents.filter((e) => e.title.toLowerCase().includes(q)) : rawEvents, [rawEvents, q])
+  const tasks  = useMemo(() => {
+    const rawTasks = taskData ?? []
+    return q ? rawTasks.filter((t) => t.title.toLowerCase().includes(q)) : rawTasks
+  }, [taskData, q])
+  const events = useMemo(() => {
+    const rawEvents = Array.isArray(eventData) ? eventData : []
+    return q ? rawEvents.filter((e) => e.title.toLowerCase().includes(q)) : rawEvents
+  }, [eventData, q])
 
   const isLoading = loadingTasks || loadingEvents
   const noResults = q && tasks.length === 0 && events.length === 0

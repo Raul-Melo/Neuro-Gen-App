@@ -23,14 +23,19 @@ export function TopBar({ title, actions }: TopBarProps) {
 
   const [searchOpen, setSearchOpen] = useState(false)
 
-  // Unread notification count
+  const isApoio = user?.role === 'APOIO'
+
+  // Notificações são exclusivas do Titular — Apoio não consulta nem exibe o sino.
   const { data: notifData } = useQuery({
     queryKey: ['notifications'],
     queryFn:  () => notificationsService.getAll(),
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
+    enabled: !isApoio,
   })
-  const unreadCount = notifData?.unreadCount ?? 0
+  const unreadCount = (notifData ?? []).filter(
+    (n) => n.status !== 'CONFIRMED' && n.status !== 'SUPPRESSED',
+  ).length
 
   // Cmd/Ctrl+K opens search
   useEffect(() => {
@@ -105,26 +110,28 @@ export function TopBar({ title, actions }: TopBarProps) {
           <Layers size={15} aria-hidden />
         </button>
 
-        {/* Notifications */}
-        <Link
-          to="/notifications"
-          aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
-          title="Notificações"
-          className={cn(
-            'relative flex items-center justify-center w-9 h-9 rounded-xl border transition-all min-w-[44px] min-h-[44px]',
-            'bg-glass border-glass-border text-slate-500 hover:text-slate-200 hover:bg-glass-hover',
-          )}
-        >
-          <Bell size={15} aria-hidden />
-          {unreadCount > 0 && (
-            <span
-              className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-focus text-[9px] font-bold text-white flex items-center justify-center px-1 leading-none"
-              aria-hidden
-            >
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          )}
-        </Link>
+        {/* Notifications — apenas Titular */}
+        {!isApoio && (
+          <Link
+            to="/notifications"
+            aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
+            title="Notificações"
+            className={cn(
+              'relative flex items-center justify-center w-9 h-9 rounded-xl border transition-all min-w-[44px] min-h-[44px]',
+              'bg-glass border-glass-border text-slate-500 hover:text-slate-200 hover:bg-glass-hover',
+            )}
+          >
+            <Bell size={15} aria-hidden />
+            {unreadCount > 0 && (
+              <span
+                className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-focus text-[9px] font-bold text-white flex items-center justify-center px-1 leading-none"
+                aria-hidden
+              >
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </Link>
+        )}
 
         {/* Configurações — avatar */}
         {user && (

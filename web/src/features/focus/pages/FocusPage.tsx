@@ -3,8 +3,16 @@ import { Play, Pause, RotateCcw, Coffee, Zap, ChevronDown, Timer } from 'lucide-
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Spinner } from '@/shared/components/ui'
 import { agendaService } from '@/features/agenda/services/agenda.service'
+import { focusService } from '../services/focus.service'
 import { useFocusTimer } from '../hooks/useFocusSession'
 import { cn } from '@/shared/lib/cn'
+
+function monthRange() {
+  const now = new Date()
+  const from = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0)
+  const to   = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
+  return { from: from.toISOString(), to: to.toISOString() }
+}
 
 const phaseConfig = {
   idle:         { label: 'Pronto para começar', color: '#7c3aed', bg: 'bg-focus-muted',     ring: '#7c3aed' },
@@ -23,6 +31,12 @@ export function FocusPage() {
     queryKey: ['tasks'],
     queryFn:  () => agendaService.getTasks(),
     staleTime: 2 * 60 * 1000,
+  })
+
+  const { data: metrics } = useQuery({
+    queryKey: ['focus-metrics'],
+    queryFn:  () => focusService.getMetrics(monthRange()),
+    staleTime: 5 * 60 * 1000,
   })
 
   const activeTasks = tasks?.filter((t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS') ?? []
@@ -227,6 +241,22 @@ export function FocusPage() {
             </Card>
           ))}
         </div>
+
+        {/* Monthly effective focus (backend — RF-04.7) */}
+        {metrics && metrics.completedSessions > 0 && (
+          <Card padding="sm" className="flex items-center justify-between">
+            <div>
+              <p className="text-[10px] text-slate-500">Foco efetivo neste mês</p>
+              <p className="font-display font-bold text-lg text-focus-light">
+                {Math.floor(metrics.effectiveFocusMinutes / 60)}h {metrics.effectiveFocusMinutes % 60}m
+              </p>
+            </div>
+            <div className="text-right text-[10px] text-slate-500">
+              <p>{metrics.completedSessions} sessões concluídas</p>
+              <p>média {metrics.averageSessionMinutes} min/sessão</p>
+            </div>
+          </Card>
+        )}
 
         {/* Tip */}
         <p className="text-center text-xs text-slate-600 pb-2">

@@ -24,11 +24,11 @@ const priorityLabel: Record<string, string> = {
 function useCachedSearch(query: string) {
   const qc = useQueryClient()
 
-  // Lê do cache (sem re-fetch se já existir)
-  const tasks  = (qc.getQueryData<Task[]>(['tasks'])  ?? []) as Task[]
-  const events = (qc.getQueryData<Event[]>(['events']) ?? []) as Event[]
-
   return useMemo(() => {
+    // Lê do cache (sem re-fetch se já existir)
+    const tasks  = (qc.getQueryData<Task[]>(['tasks'])  ?? []) as Task[]
+    const events = (qc.getQueryData<Event[]>(['events']) ?? []) as Event[]
+
     const q = query.toLowerCase().trim()
     if (!q) return { tasks: [], events: [] }
 
@@ -53,7 +53,7 @@ function useCachedSearch(query: string) {
     }))
 
     return { tasks: taskResults, events: eventResults }
-  }, [tasks, events, query])
+  }, [qc, query])
 }
 
 interface SearchOverlayProps {

@@ -120,7 +120,7 @@ function LinkDetailModal({
 
 export function LinksPage() {
   const [showInviteModal, setShowInviteModal]   = useState(false)
-  const [inviteResult, setInviteResult]         = useState<{ token: string; expiresAt: string } | null>(null)
+  const [inviteResult, setInviteResult]         = useState<{ token: string; url: string; expiresAt: string } | null>(null)
   const [selectedLink, setSelectedLink]         = useState<LinkItem | null>(null)
   const [confirmRevokeId, setConfirmRevokeId]   = useState<string | null>(null)
   const qc = useQueryClient()
@@ -135,7 +135,9 @@ export function LinksPage() {
     mutationFn: () => linksService.createInvite(),
     onSuccess: (result) => {
       setShowInviteModal(false)
-      setInviteResult({ token: result.inviteToken, expiresAt: result.expiresAt })
+      // Link web que o Apoio abre para criar conta/entrar e aceitar o vínculo.
+      const url = `${window.location.origin}/invite/accept?token=${encodeURIComponent(result.inviteToken)}`
+      setInviteResult({ token: result.inviteToken, url, expiresAt: result.expiresAt })
       qc.invalidateQueries({ queryKey: ['links'] })
     },
     onError: () => addToast({ variant: 'error', message: 'Erro ao gerar convite' }),
@@ -288,11 +290,11 @@ export function LinksPage() {
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-400">
-            Um token será gerado. Envie-o para a pessoa de Apoio por mensagem ou e-mail.
-            Ela usará o token para aceitar o vínculo na conta dela.
+            Um link de convite será gerado. Envie-o para a pessoa de Apoio por mensagem ou e-mail.
+            Ao abrir o link, ela cria uma conta (ou entra) e o vínculo é aceito automaticamente.
           </p>
           <p className="text-xs text-slate-500">
-            O Apoio precisará criar uma conta Neuro-Gen para aceitar. Você configura as permissões após o aceite.
+            Você configura as permissões depois que o convite for aceito. O link expira em 72h e é de uso único.
           </p>
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => setShowInviteModal(false)}>Cancelar</Button>
@@ -308,28 +310,53 @@ export function LinksPage() {
         </div>
       </Modal>
 
-      {/* Token display modal */}
+      {/* Invite link display modal */}
       <Modal
         open={!!inviteResult}
         onClose={() => setInviteResult(null)}
-        title="Token de convite gerado"
-        description="Envie este token para a pessoa de Apoio"
+        title="Link de convite gerado"
+        description="Envie este link para a pessoa de Apoio"
       >
         <div className="space-y-4">
-          <div className="bg-glass border border-link/30 rounded-xl p-4 font-mono text-sm text-link break-all text-center">
-            {inviteResult?.token}
+          <div>
+            <p className="label-muted mb-1.5">Link de convite</p>
+            <div className="bg-glass border border-link/30 rounded-xl p-3 font-mono text-xs text-link break-all">
+              {inviteResult?.url}
+            </div>
           </div>
+
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              fullWidth
+              className="bg-link hover:bg-link-dark"
+              onClick={() => { navigator.clipboard.writeText(inviteResult?.url ?? ''); addToast({ variant: 'success', message: 'Link copiado!' }) }}
+            >
+              Copiar link
+            </Button>
+            {typeof navigator !== 'undefined' && 'share' in navigator && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => navigator.share?.({ title: 'Convite Neuro-Gen', text: 'Você foi convidado como Apoio no Neuro-Gen.', url: inviteResult?.url }).catch(() => {})}
+              >
+                Compartilhar
+              </Button>
+            )}
+          </div>
+
+          <details className="text-xs text-slate-500">
+            <summary className="cursor-pointer hover:text-slate-300">Enviar só o token (manual)</summary>
+            <div className="mt-2 bg-glass border border-glass-border rounded-xl p-3 font-mono text-link break-all">
+              {inviteResult?.token}
+            </div>
+            <p className="mt-1.5">Alternativa ao link: a pessoa pode acessar <strong>/invite/accept?token=…</strong> com este token.</p>
+          </details>
+
           <p className="text-xs text-slate-500">
             Válido até: {inviteResult?.expiresAt ? new Date(inviteResult.expiresAt).toLocaleString('pt-BR') : '—'}
           </p>
-          <Button
-            variant="primary"
-            fullWidth
-            className="bg-link hover:bg-link-dark"
-            onClick={() => { navigator.clipboard.writeText(inviteResult?.token ?? ''); addToast({ variant: 'success', message: 'Token copiado!' }); setInviteResult(null) }}
-          >
-            Copiar e fechar
-          </Button>
+          <Button variant="ghost" fullWidth onClick={() => setInviteResult(null)}>Fechar</Button>
         </div>
       </Modal>
 

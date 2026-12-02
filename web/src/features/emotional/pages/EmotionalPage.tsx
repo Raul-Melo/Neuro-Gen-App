@@ -2,15 +2,17 @@ import { useState } from 'react'
 import {
   Heart, TrendingUp, BookOpen, Frown, Meh, Smile, SmilePlus,
   BatteryWarning, BatteryLow, BatteryMedium, BatteryFull, Zap,
-  CheckCircle2, Send, ChevronDown, ChevronUp,
+  CheckCircle2, Send, ChevronDown, ChevronUp, Download,
 } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, CardHeader, CardTitle, Spinner } from '@/shared/components/ui'
 import { emotionalService } from '../services/emotional.service'
+import { linksService } from '@/features/links/services/links.service'
 import type { MoodLevel, EnergyLevel } from '@/shared/types/api.types'
 import { moodConfig, energyConfig } from '../types'
 import { cn } from '@/shared/lib/cn'
 import { useUIStore } from '@/shared/stores/ui.store'
+import { useAuthStore } from '@/shared/stores/auth.store'
 import { format, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
@@ -45,18 +47,34 @@ export function EmotionalPage() {
   const [showHistory, setShowHistory] = useState(false)
   const qc       = useQueryClient()
   const addToast = useUIStore((s) => s.addToast)
+  const isApoio  = useAuthStore((s) => s.user?.role === 'APOIO')
 
-  const { data: trend, isLoading: loadingTrend } = useQuery({
-    queryKey: ['emotional-trend'],
-    queryFn:  () => emotionalService.getTrend(),
+  // Apoio: descobre o Titular vinculado para consultar a tendência dele.
+  const { data: links } = useQuery({
+    queryKey: ['links'],
+    queryFn:  () => linksService.getLinks(),
+    enabled:  isApoio,
     staleTime: 5 * 60 * 1000,
   })
+  const titularId = isApoio
+    ? links?.find((l) => l.status === 'ACTIVE')?.titularId
+    : undefined
 
-  const { data: checkInsData, isLoading: loadingCi } = useQuery({
+  const { data: trend, isLoading: loadingTrend } = useQuery({
+    queryKey: ['emotional-trend', titularId ?? 'self'],
+    queryFn:  () => emotionalService.getTrend(titularId ? { userId: titularId } : undefined),
+    staleTime: 5 * 60 * 1000,
+    enabled:  !isApoio || !!titularId,
+  })
+
+  // Titular lista os próprios check-ins; Apoio usa os dataPoints da tendência (notas omitidas).
+  const { data: checkInsData, isLoading: loadingCiRaw } = useQuery({
     queryKey: ['check-ins'],
     queryFn:  () => emotionalService.getCheckIns({ periodDays: 30 }),
     staleTime: 2 * 60 * 1000,
+    enabled:  !isApoio,
   })
+  const loadingCi = isApoio ? loadingTrend : loadingCiRaw
 
   const saveMutation = useMutation({
     mutationFn: () => emotionalService.createCheckIn({
@@ -86,20 +104,51 @@ export function EmotionalPage() {
     onError: () => addToast({ variant: 'error', message: 'Erro ao salvar diário.' }),
   })
 
-  const history = checkInsData ?? []
+  const history = (isApoio ? trend?.dataPoints : checkInsData) ?? []
   const latestCheckIn = history[0]
   const trendObj = trend ?? null
 
+  const exportMutation = useMutation({
+    mutationFn: () => emotionalService.exportCheckInsCsv(90),
+    onError: () => addToast({ variant: 'error', message: 'Não foi possível exportar o CSV.' }),
+  })
+
   return (
     <div className="page-container space-y-5 animate-fade-in pb-24 sm:pb-6">
-      <div>
-        <h1 className="section-header text-xl">Regulação Emocional</h1>
-        <p className="text-sm text-slate-500 mt-1">Registre como você está sentindo agora</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="section-header text-xl">{isApoio ? 'Registros Emocionais do Titular' : 'Regulação Emocional'}</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {isApoio
+              ? 'Acompanhamento da tendência emocional — notas individuais são privadas do Titular.'
+              : 'Registre como você está sentindo agora'}
+          </p>
+        </div>
+        {!isApoio && history.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => exportMutation.mutate()}
+            loading={exportMutation.isPending}
+            aria-label="Exportar check-ins em CSV"
+            className="text-slate-500 flex-shrink-0"
+          >
+            <Download size={15} /> <span className="hidden sm:inline">Exportar CSV</span>
+          </Button>
+        )}
       </div>
 
+      {isApoio && !titularId && (
+        <div className="glass-card p-6 text-center text-slate-500 text-sm">
+          Nenhum Titular vinculado ativo. Aceite um convite para começar a acompanhar.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* ── Check-in form ── */}
+        {/* ── Check-in form (apenas Titular) ── */}
         <div className="lg:col-span-2 space-y-4">
+          {!isApoio && (
+          <>
           <Card accentColor="#0891b2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -263,6 +312,8 @@ export function EmotionalPage() {
               </div>
             )}
           </Card>
+          </>
+          )}
 
           {/* History */}
           {!loadingCi && history.length > 0 && (

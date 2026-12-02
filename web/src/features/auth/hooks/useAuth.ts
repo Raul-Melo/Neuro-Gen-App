@@ -42,7 +42,13 @@ export function useLogin() {
     },
     onSuccess: ({ tokens, user }) => {
       setAuth(user, tokens.accessToken, tokens.refreshToken)
-      navigate('/dashboard')
+      // Convite de vínculo pendente? Aplica automaticamente após o acesso.
+      if (sessionStorage.getItem('ng_pending_invite')) {
+        navigate('/invite/accept')
+      } else {
+        // Apoio acompanha pela Agenda; Titular vai para o painel.
+        navigate(user.role === 'APOIO' ? '/agenda' : '/dashboard')
+      }
     },
     onError: (error) => {
       localStorage.removeItem('ng_access_token')

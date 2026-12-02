@@ -55,6 +55,9 @@ export function RegisterPage() {
   const [cpfDisplay, setCpfDisplay]     = useState('')
   const register_ = useRegister()
 
+  // Veio de um link de convite? Então pré-seleciona Apoio.
+  const invited = typeof window !== 'undefined' && !!sessionStorage.getItem('ng_pending_invite')
+
   const {
     register,
     handleSubmit,
@@ -63,7 +66,7 @@ export function RegisterPage() {
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { role: 'TITULAR' },
+    defaultValues: { role: invited ? 'APOIO' : 'TITULAR' },
   })
 
   const role = watch('role')
@@ -87,6 +90,12 @@ export function RegisterPage() {
   return (
     <AuthLayout title="Criar sua conta" subtitle="Comece sua jornada com o Neuro-Gen">
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        {invited && (
+          <div role="status" className="text-xs text-link bg-link/10 border border-link/20 rounded-xl p-3">
+            Você foi convidado como <strong>Apoio</strong>. Ao concluir o cadastro e entrar, o vínculo será aceito automaticamente.
+          </div>
+        )}
+
         {/* Role selector */}
         <fieldset>
           <legend className="text-sm font-medium text-slate-300 mb-2">

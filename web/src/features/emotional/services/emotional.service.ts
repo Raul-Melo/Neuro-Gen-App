@@ -94,4 +94,20 @@ export const emotionalService = {
     const res = await api.get('/emotional/trend', { params })
     return res.data
   },
+
+  /** Exporta o histórico de check-ins em CSV (RF-05.8). Dispara o download no browser. */
+  async exportCheckInsCsv(periodDays = 90): Promise<void> {
+    const res = await api.get('/emotional/checkins/export', {
+      params: { periodDays },
+      responseType: 'blob',
+    })
+    const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `neurogen-checkins-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
 }

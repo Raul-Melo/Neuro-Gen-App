@@ -5,6 +5,8 @@ import { BottomNav } from './BottomNav'
 import { ToastContainer } from '../ui/Toast'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import { useUIStore } from '@/shared/stores/ui.store'
+import { useAuthStore } from '@/shared/stores/auth.store'
+import { Users } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 
 function useIsPwa() {
@@ -23,6 +25,7 @@ export function AppShell({ topBarTitle, topBarActions }: AppShellProps) {
   const reducedDensity       = useUIStore((s) => s.reducedDensity)
   const mobileSidebarOpen    = useUIStore((s) => s.mobileSidebarOpen)
   const setMobileSidebarOpen = useUIStore((s) => s.setMobileSidebarOpen)
+  const isApoio              = useAuthStore((s) => s.user?.role === 'APOIO')
   const isPwa                = useIsPwa()
 
   return (
@@ -78,6 +81,12 @@ export function AppShell({ topBarTitle, topBarActions }: AppShellProps) {
           )}
           tabIndex={-1}
         >
+          {isApoio && (
+            <div className="flex items-center gap-2 px-4 sm:px-6 py-2 bg-link/10 border-b border-link/20 text-link lg:hidden">
+              <Users size={13} aria-hidden />
+              <p className="text-[11px] font-medium">Modo acompanhamento — Agenda e registros emocionais do Titular</p>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
