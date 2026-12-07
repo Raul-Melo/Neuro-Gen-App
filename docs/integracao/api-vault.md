@@ -1,6 +1,9 @@
 # API — Vault (Cofre Zero-Knowledge)
 
-Base URL: `/api/v1/vault`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1/vault` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1/vault` |
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 
@@ -151,7 +154,7 @@ Cria uma entrada cifrada no Cofre.
 }
 ```
 
-`entryType` aceita: `LOGIN_CREDENTIAL`, `SECURE_NOTE`, `CREDIT_CARD`, `API_KEY`, `CUSTOM`
+`entryType` aceita: `CREDENTIAL`, `NOTE`, `DOCUMENT`, `HEALTH`, `OTHER`
 
 **201 Created**
 ```json
